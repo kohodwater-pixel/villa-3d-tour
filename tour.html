@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>فيلا خاصة — جولة 360°</title>
+<style>
+html,body{margin:0;height:100%;background:#111;color:#f3f1ec;font-family:"Segoe UI",Tahoma,Arial,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;touch-action:none;cursor:grab}#c:active{cursor:grabbing}
+#top{position:fixed;top:0;right:0;left:0;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#000a,#0000);pointer-events:none}
+#top h1{font-size:16px;margin:0;font-weight:600}#top a{pointer-events:auto;color:#f3f1ec;font-size:13px;text-decoration:none;border:1px solid #fff6;border-radius:999px;padding:6px 12px;background:#0006}
+#room{position:fixed;top:54px;right:16px;font-size:22px;font-weight:700;text-shadow:0 1px 8px #000}
+#room small{display:block;font-size:12px;font-weight:400;opacity:.8}
+#nav{position:fixed;bottom:0;right:0;left:0;padding:10px 12px 14px;display:flex;gap:8px;overflow-x:auto;background:linear-gradient(#0000,#000b);scrollbar-width:none}
+#nav::-webkit-scrollbar{display:none}
+#nav button{flex:0 0 auto;font:inherit;font-size:13px;color:#f3f1ec;background:#0008;border:1px solid #fff5;border-radius:10px;padding:9px 13px;cursor:pointer;white-space:nowrap}
+#nav button.on{background:#f3f1ec;color:#111;border-color:#f3f1ec}
+#hint{position:fixed;bottom:74px;left:50%;transform:translateX(-50%);font-size:12px;background:#0009;border-radius:999px;padding:6px 14px;white-space:nowrap;transition:opacity .6s}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#111;font-size:14px;transition:opacity .4s}
+#note{position:fixed;top:54px;left:16px;font-size:11px;opacity:.7;max-width:46vw;text-align:left;direction:rtl}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head><body>
+<div id="c"></div>
+<div id="top"><h1>فيلا خاصة — جولة 360°</h1><a href="model.html">المخطط ثلاثي الأبعاد</a></div>
+<div id="room"></div><div id="note">مفهوم تصميمي مبدئي. الأثاث والنباتات للتوضيح.</div>
+<div id="hint">اسحب للالتفات في كل الاتجاهات</div>
+<div id="nav"></div><div id="load">جارٍ التحميل…</div>
+<script type="module">
+import * as THREE from 'three';
+const ROOMS = [{"id": "entrance", "name": "المدخل", "floor": "الأرضي"}, {"id": "majlis_rijal", "name": "المجلس الرئيسي", "floor": "الأرضي"}, {"id": "living_dining", "name": "الصالة والطعام", "floor": "الأرضي"}, {"id": "majlis_nisa", "name": "مجلس النساء", "floor": "الأرضي"}, {"id": "kitchen", "name": "المطبخ", "floor": "الأرضي"}, {"id": "master", "name": "الغرفة الرئيسية", "floor": "الأول"}, {"id": "kids_room", "name": "غرفة الأبناء", "floor": "الأول"}, {"id": "ff_hall", "name": "صالة الدور الأول", "floor": "الأول"}, {"id": "annex", "name": "صالة الملحق", "floor": "الملحق"}];
+const host=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace; host.appendChild(renderer.domElement);
+const scene=new THREE.Scene(); const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);
+const geo=new THREE.SphereGeometry(50,64,40); geo.scale(-1,1,1);
+const mat=new THREE.MeshBasicMaterial({color:0xffffff}); const sphere=new THREE.Mesh(geo,mat); scene.add(sphere);
+const loader=new THREE.TextureLoader(); const cache={};
+let lon=0,lat=0,fov=75,cur=null;
+function show(id){ const r=ROOMS.find(x=>x.id===id); if(!r) return; cur=id;
+  document.getElementById('load').style.opacity=1; document.getElementById('load').style.pointerEvents='auto';
+  const done=t=>{ t.colorSpace=THREE.SRGBColorSpace; mat.map=t; mat.needsUpdate=true; lon=0; lat=0;
+    document.getElementById('room').innerHTML=r.name+'<small>الدور '+r.floor+'</small>';
+    document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===id));
+    document.getElementById('load').style.opacity=0; document.getElementById('load').style.pointerEvents='none'; history.replaceState(null,'','#'+id); };
+  if(cache[id]) done(cache[id]); else loader.load('pano/'+id+'.jpg',t=>{cache[id]=t; done(t);}); }
+const nav=document.getElementById('nav');
+for(const r of ROOMS){ const b=document.createElement('button'); b.textContent=r.name; b.dataset.id=r.id; b.onclick=()=>show(r.id); nav.appendChild(b); }
+let drag=null, pinch=0; const el=renderer.domElement; const pts=new Map();
+el.addEventListener('pointerdown',e=>{ pts.set(e.pointerId,[e.clientX,e.clientY]); drag=[e.clientX,e.clientY]; el.setPointerCapture(e.pointerId); document.getElementById('hint').style.opacity=0; });
+el.addEventListener('pointermove',e=>{ if(!pts.has(e.pointerId)) return; pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2){ const [a,b]=[...pts.values()]; const d=Math.hypot(a[0]-b[0],a[1]-b[1]); if(pinch) fov=Math.max(35,Math.min(95,fov*(pinch/d))); pinch=d; return; }
+  if(!drag) return; const k=fov/75*0.18; lon-=(e.clientX-drag[0])*k; lat=Math.max(-85,Math.min(85,lat+(e.clientY-drag[1])*k)); drag=[e.clientX,e.clientY]; });
+const up=e=>{ pts.delete(e.pointerId); pinch=0; drag=null; }; el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up);
+el.addEventListener('wheel',e=>{ e.preventDefault(); fov=Math.max(35,Math.min(95,fov+e.deltaY*0.04)); },{passive:false});
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+renderer.setAnimationLoop(()=>{ camera.fov=fov; camera.updateProjectionMatrix();
+  const phi=THREE.MathUtils.degToRad(90-lat), th=THREE.MathUtils.degToRad(lon);
+  camera.lookAt(Math.sin(phi)*Math.cos(th),Math.cos(phi),Math.sin(phi)*Math.sin(th)); renderer.render(scene,camera); });
+const start=location.hash.slice(1); show(ROOMS.some(r=>r.id===start)?start:ROOMS[0].id);
+</script></body></html>
